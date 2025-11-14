@@ -1,0 +1,105 @@
+@page
+@model OrdersModel
+@{
+    ViewData["Title"] = "Мои заказы";
+}
+
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-3">
+            <div class="list-group">
+                <a href="/account/profile" class="list-group-item list-group-item-action">Профиль</a>
+                <a href="/account/orders" class="list-group-item list-group-item-action active">Мои заказы</a>
+                <a href="/account/feedback" class="list-group-item list-group-item-action">Обратная связь</a>
+                <a href="/account/change-password" class="list-group-item list-group-item-action">Изменить пароль</a>
+            </div>
+        </div>
+        <div class="col-md-9">
+            <h5 class="mb-4">Мои заказы</h5>
+            <div id="ordersContainer"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            loadOrders();
+        });
+
+        function loadOrders() {
+            fetch('/api/orders')
+                .then(response => response.json())
+                .then(orders => {
+                    const container = document.getElementById('ordersContainer');
+                    container.innerHTML = '';
+
+                    if (orders.length === 0) {
+                        container.innerHTML = '<p>У вас нет заказов</p>';
+                        return;
+                    }
+
+                    orders.forEach(order => {
+                        const orderDiv = document.createElement('div');
+                        orderDiv.className = 'card mb-3';
+                        
+                        const statusMap = {
+                            0: 'Ожидание',
+                            1: 'Обработка',
+                            2: 'Отправлено',
+                            3: 'Доставлено',
+                            4: 'Отменено'
+                        };
+
+                        let itemsHtml = order.orderItems.map(item => 
+                            `<tr><td>${item.product.name}</td><td>${item.quantity}</td><td>${item.price}₽</td></tr>`
+                        ).join('');
+
+                        orderDiv.innerHTML = `
+                            <div class="card-body">
+                                <h6 class="card-title">Заказ #${order.id}</h6>
+                                <p class="card-text">
+                                    <strong>Дата:</strong> ${new Date(order.orderDate).toLocaleDateString('ru-RU')}<br>
+                                    <strong>Статус:</strong> ${statusMap[order.status]}<br>
+                                    <strong>Сумма:</strong> ${order.totalAmount}₽<br>
+                                    <strong>Адрес доставки:</strong> ${order.shippingAddress}
+                                </p>
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Товар</th>
+                                            <th>Количество</th>
+                                            <th>Цена</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${itemsHtml}
+                                    </tbody>
+                                </table>
+                                ${order.status === 0 ? `<button class="btn btn-danger btn-sm" onclick="cancelOrder(${order.id})">Отменить заказ</button>` : ''}
+                            </div>
+                        `;
+                        container.appendChild(orderDiv);
+                    });
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        function cancelOrder(orderId) {
+            if (confirm('Вы уверены, что хотите отменить заказ?')) {
+                fetch(`/api/orders/${orderId}`, {
+                    method: 'DELETE'
+                })
+                .then(response => {
+                    if (response.ok) {
+                        alert('Заказ отменен');
+                        loadOrders();
+                    } else {
+                        alert('Ошибка при отмене заказа');
+                    }
+                })
+                .catch(error => console.error('Error:', error));
+            }
+        }
+    </script>
+}

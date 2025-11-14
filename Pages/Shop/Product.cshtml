@@ -1,0 +1,154 @@
+@page "{id:int}"
+@model ProductModel
+@{
+    ViewData["Title"] = "Товар";
+}
+
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h2 id="productName"></h2>
+                    <p id="productDescription"></p>
+                    <p class="h4" id="productPrice"></p>
+                    <p id="productStock"></p>
+                    <button class="btn btn-success btn-lg" onclick="addToCart()">Добавить в корзину</button>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Отзывы</h5>
+                    <div id="reviews-container"></div>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <hr>
+                        <h6>Оставить отзыв</h6>
+                        <form id="reviewForm">
+                            <div class="mb-3">
+                                <label for="rating" class="form-label">Оценка</label>
+                                <select class="form-select" id="rating" required>
+                                    <option value="">Выберите оценку</option>
+                                    <option value="1">1 - Плохо</option>
+                                    <option value="2">2 - Удовлетворительно</option>
+                                    <option value="3">3 - Хорошо</option>
+                                    <option value="4">4 - Очень хорошо</option>
+                                    <option value="5">5 - Отлично</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="comment" class="form-label">Комментарий</label>
+                                <textarea class="form-control" id="comment" rows="3" required></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Отправить отзыв</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const productId = @Model.Id;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadProduct();
+            loadReviews();
+        });
+
+        function loadProduct() {
+            fetch(`/api/products/${productId}`)
+                .then(response => response.json())
+                .then(product => {
+                    document.getElementById('productName').textContent = product.name;
+                    document.getElementById('productDescription').textContent = product.description;
+                    document.getElementById('productPrice').textContent = `Цена: ${product.price}₽`;
+                    document.getElementById('productStock').textContent = `В наличии: ${product.stock}`;
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        function loadReviews() {
+            fetch(`/api/reviews/product/${productId}`)
+                .then(response => response.json())
+                .then(reviews => {
+                    const container = document.getElementById('reviews-container');
+                    container.innerHTML = '';
+                    
+                    if (reviews.length === 0) {
+                        container.innerHTML = '<p>Нет отзывов</p>';
+                        return;
+                    }
+
+                    reviews.forEach(review => {
+                        const reviewDiv = document.createElement('div');
+                        reviewDiv.className = 'card mb-2';
+                        reviewDiv.innerHTML = `
+                            <div class="card-body">
+                                <h6 class="card-subtitle mb-2 text-muted">${review.user.firstName} ${review.user.lastName}</h6>
+                                <p class="card-text">Оценка: ${'⭐'.repeat(review.rating)}</p>
+                                <p class="card-text">${review.comment}</p>
+                                <small class="text-muted">${new Date(review.createdAt).toLocaleDateString('ru-RU')}</small>
+                            </div>
+                        `;
+                        container.appendChild(reviewDiv);
+                    });
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        function addToCart() {
+            let cart = JSON.parse(localStorage.getItem('cart') || '[]');
+            const item = cart.find(i => i.productId === productId);
+            
+            if (item) {
+                item.quantity++;
+            } else {
+                cart.push({ productId, quantity: 1 });
+            }
+            
+            localStorage.setItem('cart', JSON.stringify(cart));
+            alert('Товар добавлен в корзину');
+        }
+
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <text>
+        document.getElementById('reviewForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const rating = parseInt(document.getElementById('rating').value);
+            const comment = document.getElementById('comment').value;
+
+            try {
+                const response = await fetch('/api/reviews', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        productId: productId,
+                        rating: rating,
+                        comment: comment
+                    })
+                });
+
+                if (response.ok) {
+                    alert('Отзыв успешно добавлен');
+                    document.getElementById('reviewForm').reset();
+                    loadReviews();
+                } else {
+                    alert('Ошибка при добавлении отзыва');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        });
+            </text>
+        }
+    </script>
+}

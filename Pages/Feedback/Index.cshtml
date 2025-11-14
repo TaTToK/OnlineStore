@@ -1,0 +1,115 @@
+@page
+@model FeedbackIndexModel
+@{
+    ViewData["Title"] = "Обратная связь";
+}
+
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-3">
+            <div class="list-group">
+                <a href="/account/profile" class="list-group-item list-group-item-action">Профиль</a>
+                <a href="/account/orders" class="list-group-item list-group-item-action">Мои заказы</a>
+                <a href="/account/feedback" class="list-group-item list-group-item-action active">Обратная связь</a>
+                <a href="/account/change-password" class="list-group-item list-group-item-action">Изменить пароль</a>
+            </div>
+        </div>
+        <div class="col-md-9">
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h5 class="card-title">Отправить сообщение</h5>
+                    <form id="feedbackForm">
+                        <div class="mb-3">
+                            <label for="subject" class="form-label">Тема</label>
+                            <input type="text" class="form-control" id="subject" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="message" class="form-label">Сообщение</label>
+                            <textarea class="form-control" id="message" rows="5" required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Отправить</button>
+                    </form>
+                </div>
+            </div>
+
+            <h5 class="mb-3">Ваши сообщения</h5>
+            <div id="feedbackContainer"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            loadFeedback();
+        });
+
+        function loadFeedback() {
+            fetch('/api/feedback/user')
+                .then(response => response.json())
+                .then(feedbacks => {
+                    const container = document.getElementById('feedbackContainer');
+                    container.innerHTML = '';
+
+                    if (feedbacks.length === 0) {
+                        container.innerHTML = '<p>Нет сообщений</p>';
+                        return;
+                    }
+
+                    feedbacks.forEach(feedback => {
+                        const statusMap = {
+                            0: 'Новое',
+                            1: 'В обработке',
+                            2: 'Решено',
+                            3: 'Закрыто'
+                        };
+
+                        const feedbackDiv = document.createElement('div');
+                        feedbackDiv.className = 'card mb-3';
+                        feedbackDiv.innerHTML = `
+                            <div class="card-body">
+                                <h6 class="card-title">${feedback.subject}</h6>
+                                <p class="card-text">${feedback.message}</p>
+                                <p class="text-muted">
+                                    <strong>Статус:</strong> ${statusMap[feedback.status]}<br>
+                                    <strong>Дата:</strong> ${new Date(feedback.createdAt).toLocaleDateString('ru-RU')}
+                                </p>
+                                ${feedback.response ? `<div class="alert alert-info"><strong>Ответ:</strong> ${feedback.response}</div>` : ''}
+                            </div>
+                        `;
+                        container.appendChild(feedbackDiv);
+                    });
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        document.getElementById('feedbackForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const data = {
+                subject: document.getElementById('subject').value,
+                message: document.getElementById('message').value
+            };
+
+            try {
+                const response = await fetch('/api/feedback', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                if (response.ok) {
+                    alert('Сообщение успешно отправлено');
+                    document.getElementById('feedbackForm').reset();
+                    loadFeedback();
+                } else {
+                    alert('Ошибка при отправке сообщения');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        });
+    </script>
+}

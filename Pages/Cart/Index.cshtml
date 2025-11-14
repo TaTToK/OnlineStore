@@ -1,0 +1,162 @@
+@page
+@model CartIndexModel
+@{
+    ViewData["Title"] = "Корзина";
+}
+
+<div class="container mt-5">
+    <h2>Корзина покупок</h2>
+    
+    <div class="row">
+        <div class="col-md-8">
+            <table class="table" id="cartTable">
+                <thead>
+                    <tr>
+                        <th>Товар</th>
+                        <th>Цена</th>
+                        <th>Количество</th>
+                        <th>Сумма</th>
+                        <th>Действие</th>
+                    </tr>
+                </thead>
+                <tbody id="cartItems">
+                </tbody>
+            </table>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Итого</h5>
+                    <p class="h4" id="totalPrice">0₽</p>
+                    <button class="btn btn-primary w-100 mb-2" onclick="checkout()">Оформить заказ</button>
+                    <a href="/shop" class="btn btn-secondary w-100">Продолжить покупки</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            loadCart();
+        });
+
+        function loadCart() {
+            const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+            const cartItems = document.getElementById('cartItems');
+            cartItems.innerHTML = '';
+            let total = 0;
+
+            if (cart.length === 0) {
+                cartItems.innerHTML = '<tr><td colspan="5" class="text-center">Корзина пуста</td></tr>';
+                return;
+            }
+
+            cart.forEach((item, index) => {
+                fetch(`/api/products/${item.productId}`)
+                    .then(response => response.json())
+                    .then(product => {
+                        const sum = product.price * item.quantity;
+                        total += sum;
+
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${product.name}</td>
+                            <td>${product.price}₽</td>
+                            <td>
+                                <input type="number" min="1" value="${item.quantity}" 
+                                    onchange="updateQuantity(${item.productId}, this.value)">
+                            </td>
+                            <td>${sum}₽</td>
+                            <td>
+                                <button class="btn btn-danger btn-sm" onclick="removeFromCart(${item.productId})">Удалить</button>
+                            </td>
+                        `;
+                        cartItems.appendChild(row);
+                        updateTotal();
+                    });
+            });
+        }
+
+        function updateQuantity(productId, quantity) {
+            let cart = JSON.parse(localStorage.getItem('cart') || '[]');
+            const item = cart.find(i => i.productId === productId);
+            if (item) {
+                item.quantity = parseInt(quantity);
+                localStorage.setItem('cart', JSON.stringify(cart));
+                loadCart();
+            }
+        }
+
+        function removeFromCart(productId) {
+            let cart = JSON.parse(localStorage.getItem('cart') || '[]');
+            cart = cart.filter(i => i.productId !== productId);
+            localStorage.setItem('cart', JSON.stringify(cart));
+            loadCart();
+        }
+
+        function updateTotal() {
+            const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+            let total = 0;
+
+            cart.forEach(item => {
+                fetch(`/api/products/${item.productId}`)
+                    .then(response => response.json())
+                    .then(product => {
+                        total += product.price * item.quantity;
+                        document.getElementById('totalPrice').textContent = total + '₽';
+                    });
+            });
+        }
+
+        function checkout() {
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <text>
+            const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+            if (cart.length === 0) {
+                alert('Корзина пуста');
+                return;
+            }
+
+            const shippingAddress = prompt('Введите адрес доставки:');
+            if (!shippingAddress) return;
+
+            const items = cart.map(item => ({
+                productId: item.productId,
+                quantity: item.quantity
+            }));
+
+            fetch('/api/orders', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    items: items,
+                    shippingAddress: shippingAddress
+                })
+            })
+            .then(response => {
+                if (response.ok) {
+                    localStorage.removeItem('cart');
+                    alert('Заказ успешно оформлен');
+                    window.location.href = '/account/orders';
+                } else {
+                    alert('Ошибка при оформлении заказа');
+                }
+            })
+            .catch(error => console.error('Error:', error));
+                </text>
+            }
+            else
+            {
+                <text>
+            alert('Пожалуйста, авторизуйтесь для оформления заказа');
+            window.location.href = '/Identity/Account/Login';
+                </text>
+            }
+        }
+    </script>
+}

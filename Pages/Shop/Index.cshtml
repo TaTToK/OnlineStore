@@ -1,0 +1,114 @@
+@page
+@model ShopIndexModel
+@{
+    ViewData["Title"] = "Магазин";
+}
+
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Фильтры</h5>
+                    <form method="get">
+                        <div class="mb-3">
+                            <label for="search" class="form-label">Поиск</label>
+                            <input type="text" class="form-control" id="search" name="search" placeholder="Найти товар...">
+                        </div>
+                        <div class="mb-3">
+                            <label for="category" class="form-label">Категория</label>
+                            <select class="form-select" id="category" name="categoryId">
+                                <option value="">Все категории</option>
+                                <option value="1">Электроника</option>
+                                <option value="2">Одежда</option>
+                                <option value="3">Книги</option>
+                                <option value="4">Спорт</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="minPrice" class="form-label">Минимальная цена</label>
+                            <input type="number" class="form-control" id="minPrice" name="minPrice" placeholder="0">
+                        </div>
+                        <div class="mb-3">
+                            <label for="maxPrice" class="form-label">Максимальная цена</label>
+                            <input type="number" class="form-control" id="maxPrice" name="maxPrice" placeholder="10000">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Применить фильтры</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-9">
+            <div class="row" id="products-container">
+                <!-- Products will be loaded here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            loadProducts();
+        });
+
+        function loadProducts() {
+            const params = new URLSearchParams(window.location.search);
+            const search = params.get('search') || '';
+            const categoryId = params.get('categoryId') || '';
+            const minPrice = params.get('minPrice') || '';
+            const maxPrice = params.get('maxPrice') || '';
+
+            let url = '/api/products?';
+            if (search) url += `search=${encodeURIComponent(search)}&`;
+            if (categoryId) url += `categoryId=${categoryId}&`;
+            if (minPrice) url += `minPrice=${minPrice}&`;
+            if (maxPrice) url += `maxPrice=${maxPrice}`;
+
+            fetch(url)
+                .then(response => response.json())
+                .then(products => {
+                    const container = document.getElementById('products-container');
+                    container.innerHTML = '';
+                    
+                    if (products.length === 0) {
+                        container.innerHTML = '<p class="col-12">Товары не найдены</p>';
+                        return;
+                    }
+
+                    products.forEach(product => {
+                        const card = document.createElement('div');
+                        card.className = 'col-md-4 mb-4';
+                        card.innerHTML = `
+                            <div class="card h-100">
+                                <div class="card-body">
+                                    <h5 class="card-title">${product.name}</h5>
+                                    <p class="card-text">${product.description}</p>
+                                    <p class="text-muted">Цена: <strong>${product.price}₽</strong></p>
+                                    <p class="text-muted">В наличии: ${product.stock}</p>
+                                    <a href="/shop/product/${product.id}" class="btn btn-primary btn-sm">Подробнее</a>
+                                    <button class="btn btn-success btn-sm" onclick="addToCart(${product.id})">В корзину</button>
+                                </div>
+                            </div>
+                        `;
+                        container.appendChild(card);
+                    });
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        function addToCart(productId) {
+            let cart = JSON.parse(localStorage.getItem('cart') || '[]');
+            const item = cart.find(i => i.productId === productId);
+            
+            if (item) {
+                item.quantity++;
+            } else {
+                cart.push({ productId, quantity: 1 });
+            }
+            
+            localStorage.setItem('cart', JSON.stringify(cart));
+            alert('Товар добавлен в корзину');
+        }
+    </script>
+}
